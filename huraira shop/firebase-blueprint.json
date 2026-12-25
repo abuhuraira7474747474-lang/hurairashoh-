@@ -1,0 +1,187 @@
+{
+  "entities": {
+    "OrderItem": {
+      "title": "OrderItem",
+      "description": "A single product line item inside a customer order.",
+      "type": "object",
+      "properties": {
+        "productId": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "variantId": { "type": "number" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "size": { "type": "string", "minLength": 1, "maxLength": 30 },
+        "price": { "type": "number" },
+        "quantity": { "type": "number" },
+        "image": { "type": "string", "minLength": 0, "maxLength": 500 }
+      },
+      "required": ["productId", "variantId", "name", "size", "price", "quantity"]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Customer order record containing PII isolated to the owner and the signed-in customer who created it.",
+      "type": "object",
+      "properties": {
+        "orderCode": { "type": "string", "minLength": 6, "maxLength": 32, "pattern": "^[A-Z0-9-]+$" },
+        "customerUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "customerName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "phone": { "type": "string", "minLength": 10, "maxLength": 20, "pattern": "^(\\+?88)?01[3-9][0-9]{8}$" },
+        "division": {
+          "type": "string",
+          "enum": ["Dhaka", "Chattogram", "Sylhet", "Rajshahi", "Khulna", "Barishal", "Rangpur", "Mymensingh"]
+        },
+        "district": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "address": { "type": "string", "minLength": 5, "maxLength": 300 },
+        "paymentMethod": { "type": "string", "enum": ["cod", "bkash", "nagad", "rocket"] },
+        "paymentStatus": { "type": "string", "enum": ["unpaid", "verified"] },
+        "trxId": { "type": "string", "minLength": 0, "maxLength": 60 },
+        "note": { "type": "string", "minLength": 0, "maxLength": 300 },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "confirmed", "packed", "shipped", "delivered", "cancelled"]
+        },
+        "items": { "type": "array", "description": "Bounded list of 1 to 20 ordered items." },
+        "subtotal": { "type": "number" },
+        "deliveryFee": { "type": "number" },
+        "total": { "type": "number" },
+        "country": { "type": "string", "enum": ["Bangladesh"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "orderCode",
+        "customerUid",
+        "customerName",
+        "phone",
+        "division",
+        "district",
+        "address",
+        "paymentMethod",
+        "paymentStatus",
+        "status",
+        "items",
+        "subtotal",
+        "deliveryFee",
+        "total",
+        "country",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "OrderStatus": {
+      "title": "OrderStatus",
+      "description": "Public non-PII status projection for order tracking by exact Order Code.",
+      "type": "object",
+      "properties": {
+        "orderCode": { "type": "string", "minLength": 6, "maxLength": 32, "pattern": "^[A-Z0-9-]+$" },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "confirmed", "packed", "shipped", "delivered", "cancelled"]
+        },
+        "paymentMethod": { "type": "string", "enum": ["cod", "bkash", "nagad", "rocket"] },
+        "paymentStatus": { "type": "string", "enum": ["unpaid", "verified"] },
+        "division": {
+          "type": "string",
+          "enum": ["Dhaka", "Chattogram", "Sylhet", "Rajshahi", "Khulna", "Barishal", "Rangpur", "Mymensingh"]
+        },
+        "itemCount": { "type": "number" },
+        "subtotal": { "type": "number" },
+        "deliveryFee": { "type": "number" },
+        "total": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "orderCode",
+        "status",
+        "paymentMethod",
+        "paymentStatus",
+        "division",
+        "itemCount",
+        "subtotal",
+        "deliveryFee",
+        "total",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Product": {
+      "title": "Product",
+      "description": "Catalog product editable by the store owner.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 100, "pattern": "^[a-zA-Z0-9_-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "vendor": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "priceBdt": { "type": "number" },
+        "inStock": { "type": "boolean" },
+        "image": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "optionLegend": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "sizes": { "type": "array" },
+        "url": { "type": "string", "minLength": 0, "maxLength": 500 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "vendor", "priceBdt", "inStock", "image", "optionLegend", "sizes", "updatedAt"]
+    },
+    "StoreSettings": {
+      "title": "StoreSettings",
+      "description": "Public store configuration for Huraira Shop Bangladesh.",
+      "type": "object",
+      "properties": {
+        "storeName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "country": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "city": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "address": { "type": "string", "minLength": 5, "maxLength": 240 },
+        "phone": { "type": "string", "minLength": 8, "maxLength": 24 },
+        "insideDhakaFee": { "type": "number" },
+        "outsideDhakaFee": { "type": "number" },
+        "bkashNumber": { "type": "string", "minLength": 0, "maxLength": 24 },
+        "nagadNumber": { "type": "string", "minLength": 0, "maxLength": 24 },
+        "rocketNumber": { "type": "string", "minLength": 0, "maxLength": 24 },
+        "notice": { "type": "string", "minLength": 0, "maxLength": 200 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "storeName",
+        "country",
+        "city",
+        "address",
+        "phone",
+        "insideDhakaFee",
+        "outsideDhakaFee",
+        "updatedAt"
+      ]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Trusted admin allowlist document keyed by Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "role": { "type": "string", "enum": ["owner", "admin"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "role", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "Private customer orders containing PII (name, phone, address). Writable by customers (initial pending status only) and fully managed by owners/admins."
+    },
+    "/orderStatus/{orderId}": {
+      "schema": { "$ref": "#/entities/OrderStatus" },
+      "description": "Public non-PII tracking projection readable only by exact document ID lookup (no public list scraping)."
+    },
+    "/products/{productId}": {
+      "schema": { "$ref": "#/entities/Product" },
+      "description": "Publicly readable catalog products; writable only by owners/admins."
+    },
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/StoreSettings" },
+      "description": "Publicly readable store settings (address, delivery fees, bKash/Nagad numbers); writable only by owners/admins."
+    },
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Read-only admin registry managed strictly in Firebase Console or by existing owners."
+    }
+  }
+}

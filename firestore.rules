@@ -1,0 +1,288 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---------- Shared Primitives ----------
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string
+        && id.size() >= 1
+        && id.size() <= 128
+        && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        request.auth.token.email == 'abuhuraira7474747474@gmail.com'
+        || exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidDivision(div) {
+      return div in [
+        'Dhaka', 'Chattogram', 'Sylhet', 'Rajshahi',
+        'Khulna', 'Barishal', 'Rangpur', 'Mymensingh'
+      ];
+    }
+
+    function isValidPaymentMethod(pm) {
+      return pm in ['cod', 'bkash', 'nagad', 'rocket'];
+    }
+
+    function isValidPaymentStatus(ps) {
+      return ps in ['unpaid', 'verified'];
+    }
+
+    function isValidOrderStatusValue(st) {
+      return st in ['pending', 'confirmed', 'packed', 'shipped', 'delivered', 'cancelled'];
+    }
+
+    function isValidOrder(data) {
+      return data.keys().hasAll([
+          'orderCode', 'customerUid', 'customerName', 'phone',
+          'division', 'district', 'address',
+          'paymentMethod', 'paymentStatus', 'status',
+          'items', 'subtotal', 'deliveryFee', 'total',
+          'country', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'orderCode', 'customerUid', 'customerName', 'phone',
+          'division', 'district', 'address',
+          'paymentMethod', 'paymentStatus', 'trxId', 'note', 'status',
+          'items', 'subtotal', 'deliveryFee', 'total',
+          'country', 'createdAt', 'updatedAt'
+        ])
+        && data.orderCode is string && data.orderCode.size() >= 6 && data.orderCode.size() <= 32 && data.orderCode.matches('^[A-Z0-9\\-]+$')
+        && data.customerUid is string && data.customerUid.size() >= 1 && data.customerUid.size() <= 128
+        && data.customerName is string && data.customerName.size() >= 2 && data.customerName.size() <= 100
+        && data.phone is string && data.phone.size() >= 10 && data.phone.size() <= 20 && data.phone.matches('^(\\+?88)?01[3-9][0-9]{8}$')
+        && data.division is string && isValidDivision(data.division)
+        && data.district is string && data.district.size() >= 2 && data.district.size() <= 60
+        && data.address is string && data.address.size() >= 5 && data.address.size() <= 300
+        && data.paymentMethod is string && isValidPaymentMethod(data.paymentMethod)
+        && data.paymentStatus is string && isValidPaymentStatus(data.paymentStatus)
+        && (!('trxId' in data) || (data.trxId is string && data.trxId.size() <= 60))
+        && (!('note' in data) || (data.note is string && data.note.size() <= 300))
+        && data.status is string && isValidOrderStatusValue(data.status)
+        && data.items is list && data.items.size() >= 1 && data.items.size() <= 20
+        && data.items[0] is map
+        && data.items[0].productId is string && data.items[0].productId.size() <= 100
+        && data.items[0].name is string && data.items[0].name.size() <= 120
+        && data.items[0].price is number && data.items[0].price >= 0 && data.items[0].price <= 1000000
+        && data.items[0].quantity is int && data.items[0].quantity >= 1 && data.items[0].quantity <= 20
+        && data.subtotal is number && data.subtotal >= 0 && data.subtotal <= 5000000
+        && data.deliveryFee is number && data.deliveryFee >= 0 && data.deliveryFee <= 5000
+        && data.total is number && data.total == data.subtotal + data.deliveryFee
+        && data.country == 'Bangladesh'
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidOrderStatusDoc(data) {
+      return data.keys().hasAll([
+          'orderCode', 'status', 'paymentMethod', 'paymentStatus',
+          'division', 'itemCount', 'subtotal', 'deliveryFee', 'total',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'orderCode', 'status', 'paymentMethod', 'paymentStatus',
+          'division', 'itemCount', 'subtotal', 'deliveryFee', 'total',
+          'createdAt', 'updatedAt'
+        ])
+        && data.orderCode is string && data.orderCode.size() >= 6 && data.orderCode.size() <= 32 && data.orderCode.matches('^[A-Z0-9\\-]+$')
+        && data.status is string && isValidOrderStatusValue(data.status)
+        && data.paymentMethod is string && isValidPaymentMethod(data.paymentMethod)
+        && data.paymentStatus is string && isValidPaymentStatus(data.paymentStatus)
+        && data.division is string && isValidDivision(data.division)
+        && data.itemCount is int && data.itemCount >= 1 && data.itemCount <= 400
+        && data.subtotal is number && data.subtotal >= 0 && data.subtotal <= 5000000
+        && data.deliveryFee is number && data.deliveryFee >= 0 && data.deliveryFee <= 5000
+        && data.total is number && data.total == data.subtotal + data.deliveryFee
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidProduct(data) {
+      return data.keys().hasAll([
+          'id', 'name', 'vendor', 'priceBdt', 'inStock',
+          'image', 'optionLegend', 'sizes', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'name', 'vendor', 'priceBdt', 'inStock',
+          'image', 'optionLegend', 'sizes', 'url', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.vendor is string && data.vendor.size() >= 1 && data.vendor.size() <= 80
+        && data.priceBdt is number && data.priceBdt >= 0 && data.priceBdt <= 1000000
+        && data.inStock is bool
+        && data.image is string && data.image.size() >= 1 && data.image.size() <= 500
+        && data.optionLegend is string && data.optionLegend.size() >= 1 && data.optionLegend.size() <= 40
+        && data.sizes is list && data.sizes.size() >= 1 && data.sizes.size() <= 15 && data.sizes[0] is string
+        && (!('url' in data) || (data.url is string && data.url.size() <= 500))
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStoreSettings(data) {
+      return data.keys().hasAll([
+          'storeName', 'country', 'city', 'address', 'phone',
+          'insideDhakaFee', 'outsideDhakaFee', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'storeName', 'country', 'city', 'address', 'phone',
+          'insideDhakaFee', 'outsideDhakaFee',
+          'bkashNumber', 'nagadNumber', 'rocketNumber', 'notice', 'updatedAt'
+        ])
+        && data.storeName is string && data.storeName.size() >= 1 && data.storeName.size() <= 80
+        && data.country is string && data.country.size() >= 2 && data.country.size() <= 40
+        && data.city is string && data.city.size() >= 2 && data.city.size() <= 60
+        && data.address is string && data.address.size() >= 5 && data.address.size() <= 240
+        && data.phone is string && data.phone.size() >= 8 && data.phone.size() <= 24
+        && data.insideDhakaFee is number && data.insideDhakaFee >= 0 && data.insideDhakaFee <= 5000
+        && data.outsideDhakaFee is number && data.outsideDhakaFee >= 0 && data.outsideDhakaFee <= 5000
+        && (!('bkashNumber' in data) || (data.bkashNumber is string && data.bkashNumber.size() <= 24))
+        && (!('nagadNumber' in data) || (data.nagadNumber is string && data.nagadNumber.size() <= 24))
+        && (!('rocketNumber' in data) || (data.rocketNumber is string && data.rocketNumber.size() <= 24))
+        && (!('notice' in data) || (data.notice is string && data.notice.size() <= 200))
+        && data.updatedAt is timestamp;
+    }
+
+    // ---------- Collections ----------
+    // Private customer orders (PII isolated to owner/admin and verified creator)
+    match /orders/{orderId} {
+      allow get: if isValidId(orderId) && (
+        isAdmin() || (isVerified() && existing().customerUid == request.auth.uid)
+      );
+
+      allow list: if isAdmin() || (
+        isVerified() && existing().customerUid == request.auth.uid
+      );
+
+      allow create: if isValidId(orderId)
+        && isValidOrder(incoming())
+        && incoming().orderCode == orderId
+        && incoming().status == 'pending'
+        && incoming().paymentStatus == 'unpaid'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          (isVerified() && incoming().customerUid == request.auth.uid)
+          || (!isSignedIn() && incoming().customerUid == 'guest')
+        )
+        && existsAfter(/databases/$(database)/documents/orderStatus/$(orderId))
+        && getAfter(/databases/$(database)/documents/orderStatus/$(orderId)).data.orderCode == orderId
+        && getAfter(/databases/$(database)/documents/orderStatus/$(orderId)).data.total == incoming().total
+        && getAfter(/databases/$(database)/documents/orderStatus/$(orderId)).data.status == 'pending';
+
+      allow update: if isValidId(orderId)
+        && isAdmin()
+        && isValidOrder(incoming())
+        && incoming().orderCode == existing().orderCode
+        && incoming().customerUid == existing().customerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'paymentStatus', 'note', 'updatedAt']);
+
+      allow delete: if isValidId(orderId) && isAdmin();
+    }
+
+    // Public non-PII status projection for Order Tracking by exact ID
+    match /orderStatus/{orderId} {
+      allow get: if isValidId(orderId);
+      allow list: if isAdmin();
+
+      allow create: if isValidId(orderId)
+        && isValidOrderStatusDoc(incoming())
+        && incoming().orderCode == orderId
+        && incoming().status == 'pending'
+        && incoming().paymentStatus == 'unpaid'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && existsAfter(/databases/$(database)/documents/orders/$(orderId))
+        && getAfter(/databases/$(database)/documents/orders/$(orderId)).data.orderCode == orderId
+        && getAfter(/databases/$(database)/documents/orders/$(orderId)).data.total == incoming().total;
+
+      allow update: if isValidId(orderId)
+        && isAdmin()
+        && isValidOrderStatusDoc(incoming())
+        && incoming().orderCode == existing().orderCode
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'paymentStatus', 'updatedAt']);
+
+      allow delete: if isValidId(orderId) && isAdmin();
+    }
+
+    // Public storefront catalog (editable strictly by owner/admin)
+    match /products/{productId} {
+      allow get: if isValidId(productId);
+      allow list: if true;
+
+      allow create: if isValidId(productId)
+        && isAdmin()
+        && isValidProduct(incoming())
+        && incoming().id == productId
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(productId)
+        && isAdmin()
+        && isValidProduct(incoming())
+        && incoming().id == existing().id
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'vendor', 'priceBdt', 'inStock', 'image', 'optionLegend', 'sizes', 'url', 'updatedAt'
+        ]);
+
+      allow delete: if isValidId(productId) && isAdmin();
+    }
+
+    // Public store settings (address, fees, merchant numbers)
+    match /settings/{settingId} {
+      allow get: if isValidId(settingId);
+      allow list: if false;
+
+      allow create: if isValidId(settingId)
+        && isAdmin()
+        && isValidStoreSettings(incoming())
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(settingId)
+        && isAdmin()
+        && isValidStoreSettings(incoming())
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'storeName', 'country', 'city', 'address', 'phone',
+          'insideDhakaFee', 'outsideDhakaFee',
+          'bkashNumber', 'nagadNumber', 'rocketNumber', 'notice', 'updatedAt'
+        ]);
+
+      allow delete: if false;
+    }
+
+    // Admin registry (read-only self-check or owner read; writes locked to Console)
+    match /admins/{uid} {
+      allow get: if isValidId(uid) && isVerified() && (request.auth.uid == uid || isAdmin());
+      allow list: if isAdmin();
+      allow write: if false;
+    }
+  }
+}
